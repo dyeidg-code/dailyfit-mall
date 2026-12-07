@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>데일리핏 운영자 페이지</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F5F5F5; color: #111; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 14px; line-height: 1.5; }
+  h1, h2, h3, p, dl, dd { margin: 0; }
+  h1 { font-size: 22px; letter-spacing: -.5px; }
+  h2 { font-size: 17px; }
+  h3 { font-size: 15px; }
+  button, input, select, textarea { font: inherit; }
+  button { border: 1px solid #DDD; border-radius: 8px; padding: 8px 13px; background: #FFF; color: #111; cursor: pointer; }
+  button:disabled { opacity: .48; cursor: default; }
+  button.primary, .roles button[aria-pressed="true"] { background: #111; border-color: #111; color: #FFF; }
+  :focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+  input, select, textarea { width: 100%; min-width: 0; border: 1px solid #DDD; border-radius: 6px; padding: 8px 9px; background: #FFF; color: #111; }
+  input:disabled, select:disabled, textarea:disabled { opacity: 1; background: #F7F7F7; color: #444; }
+  input[aria-invalid="true"] { border-color: #B4232C; }
+  [hidden] { display: none !important; }
+  .top { background: #FFF; border-bottom: 1px solid #E5E5E5; }
+  .top-inner, main { width: min(100% - 32px, 1120px); margin: auto; }
+  .top-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 0; }
+  .toolbar, .roles, .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .roles { gap: 4px; }
+  main { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; padding: 24px 0; }
+  .panel { background: #FFF; border: 1px solid #E5E5E5; border-radius: 12px; min-width: 0; }
+  .list-heading { padding: 16px; }
+  .product-list { list-style: none; margin: 0; padding: 0 8px 8px; }
+  .product-list button { width: 100%; text-align: left; border-color: transparent; padding: 10px 8px; }
+  .product-list button[aria-current="true"] { border-color: #E2DFD8; background: #F3EFE8; }
+  .product-name { display: block; margin-top: 3px; font-weight: 700; }
+  .product-meta, dt, .unit, .empty { color: #666; font-size: 13px; }
+  .status { display: inline-block; padding: 3px 8px; border-radius: 12px; background: #F0F0F0; color: #444; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .status[data-status="검수 대기"] { background: #F3EFE8; color: #614C29; }
+  .status[data-status="검수 완료"] { background: #111; color: #FFF; }
+  .status[data-status="수정 요청"] { background: #FCEBEB; color: #8D2229; }
+  .editor-block { padding: 18px 20px; border-bottom: 1px solid #EEE; }
+  .editor-block:last-child { border-bottom: 0; }
+  .heading-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .metadata { display: flex; gap: 24px; flex-wrap: wrap; }
+  .metadata dd { margin-top: 2px; }
+  .measurements { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  th, td { padding: 8px; border: 1px solid #E5E5E5; vertical-align: top; }
+  thead th, tbody th { background: #F7F7F7; }
+  th[scope="row"] { white-space: nowrap; }
+  td input { min-width: 72px; }
+  .column-editor { display: flex; gap: 4px; align-items: center; }
+  .column-editor input { min-width: 76px; }
+  .column-editor button { white-space: nowrap; padding: 6px 8px; }
+  .model-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  label span { display: block; margin-bottom: 5px; }
+  .reason, #error { background: #FFF3F3; color: #8D2229; padding: 12px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .review-reason { display: block; margin-bottom: 10px; }
+  textarea { resize: vertical; min-height: 72px; }
+  .message { margin-top: 8px; color: #B4232C; font-size: 13px; }
+  #error { grid-column: 1 / -1; }
+  @media (max-width: 720px) {
+    main { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; }
+    .product-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .editor-block { padding: 14px; }
+  }
+  @media (max-width: 390px) {
+    .model-fields { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <h1>데일리핏 운영자 페이지</h1>
+    <div class="toolbar">
+      <div class="roles" role="group" aria-label="역할">
+        <button type="button" data-role="작성자" aria-pressed="true">작성자</button>
+        <button type="button" data-role="검토자" aria-pressed="false">검토자</button>
+      </div>
+      <button type="button" id="reset" disabled>데이터 초기화</button>
+    </div>
+  </div>
+</header>
+<main>
+  <p id="error" role="alert" hidden></p>
+  <section class="panel" aria-labelledby="list-heading">
+    <h2 class="list-heading" id="list-heading">상품 조회 및 선택</h2>
+    <ul class="product-list" id="products-list"></ul>
+  </section>
+  <section class="panel" id="editor" aria-label="상품 정보" hidden></section>
+</main>
+<script>
+const FIT_STORAGE_KEY = "dailyfit.fit-review.v1";
+const STATUS = { empty: "미입력", pending: "검수 대기", approved: "검수 완료", rejected: "수정 요청" };
+const MEASUREMENT_WARNING = "숫자(cm)로 입력해주세요";
+const list = document.getElementById("products-list");
+const editor = document.getElementById("editor");
+const errorMessage = document.getElementById("error");
+let products = [];
+let selectedId;
+let role = "작성자";
+let records = {};
+
+const html = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[c]);
+const currentProduct = () => products.find((product) => product.id === selectedId);
+const isWriter = () => role === "작성자";
+const canEdit = (record) => isWriter() && record.status !== STATUS.pending;
+const isDecimal = (value) => /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(value).trim()) && Number.isFinite(Number(value));
+const validMeasurement = (value) => isDecimal(value) && Number(value) >= 1 && Number(value) <= 200;
+
+function readRecords() {
+  return JSON.parse(localStorage.getItem(FIT_STORAGE_KEY)) ?? {};
+}
+
+function initialRecord(product) {
+  const { measure, model } = product;
+  const approved = measure || model ? { measure, model } : null;
+  return {
+    status: approved ? STATUS.approved : STATUS.empty,
+    approved,
+    draft: {
+      measure: measure ? structuredClone(measure) : { cols: [], rows: Object.fromEntries(product.sizes.map(({ size }) => [size, []])) },
+      model: model ? { ...model } : { height: "", weight: "", size: "" }
+    },
+    reason: ""
+  };
+}
+
+function productRecord(product, source = records) {
+  return source[product.id] ?? initialRecord(product);
+}
+
+function showError(message) {
+  errorMessage.textContent = message;
+  errorMessage.hidden = !message;
+}
+
+// Read the latest record before applying a product-specific change.
+function changeRecord(change) {
+  const product = currentProduct();
+  if (!product) return false;
+  try {
+    const latest = readRecords();
+    const record = structuredClone(productRecord(product, latest));
+    if (!change(record)) {
+      records = latest;
+      return false;
+    }
+    latest[product.id] = record;
+    localStorage.setItem(FIT_STORAGE_KEY, JSON.stringify(latest));
+    records = latest;
+    showError("");
+    return true;
+  } catch {
+    showError("브라우저 저장소에 저장할 수 없습니다.");
+    return false;
+  }
+}
+
+function modelStarted(model) {
+  return model.height !== "" || model.weight !== "" || model.size !== "";
+}
+
+function canRequest(product, draft) {
+  const { measure, model } = draft;
+  const labels = measure.cols.map((label) => label.trim());
+  const measurementsComplete = labels.every(Boolean)
+    && new Set(labels).size === labels.length
+    && product.sizes.every(({ size }) => labels.every((_, index) => validMeasurement(measure.rows[size][index])));
+  const hasModel = modelStarted(model);
+  const modelComplete = !hasModel || (
+    product.sizes.some(({ size }) => size === model.size)
+    && [model.height, model.weight].every((value) => value === "" || (isDecimal(value) && Number(value) > 0))
+  );
+  return (labels.length > 0 || hasModel) && measurementsComplete && modelComplete;
+}
+
+function approvedData({ measure, model }) {
+  return {
+    measure: measure.cols.length ? {
+      cols: measure.cols.map((label) => label.trim()),
+      rows: Object.fromEntries(Object.entries(measure.rows).map(([size, values]) => [size, values.map(Number)]))
+    } : null,
+    model: modelStarted(model) ? {
+      height: model.height === "" ? null : Number(model.height),
+      weight: model.weight === "" ? null : Number(model.weight),
+      size: model.size
+    } : null
+  };
+}
+
+function statusBadge(status) {
+  return `<span class="status" data-status="${html(status)}">${html(status)}</span>`;
+}
+
+function renderList() {
+  list.innerHTML = products.map((product) => `<li>
+    <button type="button" data-product="${html(product.id)}" aria-current="${product.id === selectedId}">
+      <span class="product-meta">${html(product.id)}</span> ${statusBadge(productRecord(product).status)}
+      <span class="product-name">${html(product.name)}</span>
+      <span class="product-meta">${product.sizes.map(({ size }) => html(size)).join(" · ")}</span>
+    </button>
+  </li>`).join("");
+}
+
+function measurementTable(product, measure, editable) {
+  const inputs = editable && !product.measure;
+  if (!measure.cols.length) return '<p class="empty">등록된 실측 항목이 없습니다.</p>';
+  return `<div class="measurements"><table>
+    <thead><tr><th scope="col">사이즈 옵션</th>${measure.cols.map((label, index) => `<th scope="col">
+      ${inputs ? `<div class="column-editor">
+        <input type="text" value="${html(label)}" data-column="${index}" aria-label="실측 항목 ${index + 1}">
+        <button type="button" data-remove="${index}" aria-label="실측 항목 ${index + 1} 삭제">삭제</button>
+      </div>` : html(label)}
+    </th>`).join("")}</tr></thead>
+    <tbody>${product.sizes.map(({ size }) => `<tr><th scope="row">${html(size)}</th>
+      ${measure.cols.map((label, index) => `<td>
+        <input type="text" inputmode="decimal" data-measure="${index}" data-size="${html(size)}"
+          aria-label="${html(size)} ${html(label || `실측 항목 ${index + 1}`)} (cm)"
+          aria-describedby="measurement-warning" value="${html(measure.rows[size][index])}" ${editable ? "" : "disabled"}>
+      </td>`).join("")}
+    </tr>`).join("")}</tbody>
+  </table></div>`;
+}
+
+function renderEditor() {
+  const product = currentProduct();
+  const record = productRecord(product);
+  const { measure, model } = record.draft;
+  const editable = canEdit(record);
+  const reviewing = !isWriter() && record.status === STATUS.pending;
+  const disabled = editable ? "" : "disabled";
+  editor.hidden = false;
+  editor.innerHTML = `
+    <div class="editor-block">
+      <div class="heading-row"><h2>${html(product.name)}</h2>${statusBadge(record.status)}</div>
+      <dl class="metadata">
+        <div><dt>상품 번호</dt><dd>${html(product.id)}</dd></div>
+        <div><dt>사이즈 옵션</dt><dd>${product.sizes.map(({ size }) => html(size)).join(" · ")}</dd></div>
+      </dl>
+    </div>
+    ${record.reason ? `<div class="editor-block"><div class="reason"><strong>반려 사유</strong><p>${html(record.reason)}</p></div></div>` : ""}
+    <div class="editor-block">
+      <div class="heading-row">
+        <h3>실측 정보 <span class="unit">(cm)</span></h3>
+        ${editable && !product.measure ? '<button type="button" data-action="add-column">실측 항목 추가</button>' : ""}
+      </div>
+      ${measurementTable(product, measure, editable)}
+      <p class="message" id="measurement-warning" role="status" hidden>${MEASUREMENT_WARNING}</p>
+    </div>
+    <div class="editor-block">
+      <div class="heading-row"><h3>모델 착용 정보</h3></div>
+      <div class="model-fields">
+        <label><span>모델 신장 (cm)</span><input type="text" inputmode="decimal" data-model="height" value="${html(model.height)}" ${disabled}></label>
+        <label><span>체중 (kg)</span><input type="text" inputmode="decimal" data-model="weight" value="${html(model.weight)}" ${disabled}></label>
+        <label><span>착용 사이즈</span><select data-model="size" ${disabled}>
+          <option value="">선택</option>
+          ${product.sizes.map(({ size }) => `<option ${size === model.size ? "selected" : ""}>${html(size)}</option>`).join("")}
+        </select></label>
+      </div>
+    </div>
+    ${isWriter() ? `<div class="editor-block actions">
+      <button class="primary" type="button" data-action="request">검수 요청</button>
+    </div>` : ""}
+    ${reviewing ? `<div class="editor-block">
+      <label class="review-reason"><span>반려 사유</span><textarea id="reason"></textarea></label>
+      <div class="actions">
+        <button class="primary" type="button" data-action="approve">승인</button>
+        <button type="button" data-action="reject" disabled>반려</button>
+      </div>
+    </div>` : ""}`;
+  updateValidation();
+}
+
+function updateValidation() {
+  const product = currentProduct();
+  const record = productRecord(product);
+  const { measure, model } = record.draft;
+  let invalidMeasurement = false;
+  for (const input of editor.querySelectorAll("[data-measure]")) {
+    const invalid = input.value.trim() !== "" && !validMeasurement(input.value);
+    input.setAttribute("aria-invalid", invalid);
+    invalidMeasurement ||= invalid;
+    const label = measure.cols[input.dataset.measure] || `실측 항목 ${Number(input.dataset.measure) + 1}`;
+    input.setAttribute("aria-label", `${input.dataset.size} ${label} (cm)`);
+  }
+  for (const input of editor.querySelectorAll("input[data-model]")) {
+    const value = model[input.dataset.model];
+    input.setAttribute("aria-invalid", value !== "" && (!isDecimal(value) || Number(value) <= 0));
+  }
+  editor.querySelector("#measurement-warning").hidden = !invalidMeasurement;
+  const request = editor.querySelector('[data-action="request"]');
+  if (request) request.disabled = !canEdit(record) || !canRequest(product, record.draft);
+}
+
+function render() {
+  document.querySelectorAll("[data-role]").forEach((button) => {
+    button.setAttribute("aria-pressed", button.dataset.role === role);
+  });
+  renderList();
+  renderEditor();
+}
+
+list.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-product]");
+  if (!button) return;
+  selectedId = button.dataset.product;
+  render();
+  list.querySelector('[aria-current="true"]').focus();
+});
+
+document.querySelector(".roles").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-role]");
+  if (!button || !products.length) return;
+  role = button.dataset.role;
+  render();
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+  try {
+    localStorage.removeItem(FIT_STORAGE_KEY);
+    records = {};
+    showError("");
+    render();
+  } catch {
+    showError("브라우저 저장소를 초기화할 수 없습니다.");
+  }
+});
+
+editor.addEventListener("input", (event) => {
+  const input = event.target;
+  if (input.id === "reason") {
+    editor.querySelector('[data-action="reject"]').disabled = !input.value.trim();
+    return;
+  }
+  const { column, measure, size, model } = input.dataset;
+  if (column === undefined && measure === undefined && model === undefined) return;
+  if (!changeRecord((record) => {
+    if (!canEdit(record)) return false;
+    const draft = record.draft;
+    if (column !== undefined) draft.measure.cols[column] = input.value;
+    if (measure !== undefined) draft.measure.rows[size][measure] = input.value;
+    if (model !== undefined) draft.model[model] = input.value.trim();
+    return true;
+  })) {
+    render();
+    return;
+  }
+  updateValidation();
+});
+
+editor.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const { action, remove } = button.dataset;
+  const product = currentProduct();
+  const reason = editor.querySelector("#reason")?.value.trim();
+  const addingColumn = action === "add-column";
+  changeRecord((record) => {
+    if (addingColumn || remove !== undefined) {
+      if (!canEdit(record) || product.measure) return false;
+      const { cols, rows } = record.draft.measure;
+      if (addingColumn) {
+        cols.push("");
+        Object.values(rows).forEach((row) => row.push(""));
+      } else {
+        cols.splice(Number(remove), 1);
+        Object.values(rows).forEach((row) => row.splice(Number(remove), 1));
+      }
+      return true;
+    }
+    if (action === "request" && canEdit(record) && canRequest(product, record.draft)) {
+      record.status = STATUS.pending;
+      record.reason = "";
+      return true;
+    }
+    if (isWriter() || record.status !== STATUS.pending) return false;
+    if (action === "approve" && canRequest(product, record.draft)) {
+      record.approved = approvedData(record.draft);
+      record.status = STATUS.approved;
+      record.reason = "";
+      return true;
+    }
+    if (action === "reject" && reason) {
+      record.status = STATUS.rejected;
+      record.reason = reason;
+      return true;
+    }
+    return false;
+  });
+  render();
+  if (addingColumn) [...editor.querySelectorAll("[data-column]")].at(-1)?.focus();
+});
+
+window.addEventListener("storage", (event) => {
+  if (!products.length || event.storageArea !== localStorage || (event.key !== FIT_STORAGE_KEY && event.key !== null)) return;
+  const product = currentProduct();
+  const previous = productRecord(product);
+  try {
+    records = readRecords();
+    renderList();
+    if (JSON.stringify(previous) !== JSON.stringify(productRecord(product))) renderEditor();
+  } catch {
+    showError("브라우저 저장소를 읽을 수 없습니다.");
+  }
+});
+
+async function initialize() {
+  try {
+    const response = await fetch("a.html");
+    if (!response.ok) throw new Error("Catalog unavailable");
+    const catalog = new DOMParser().parseFromString(await response.text(), "text/html");
+    products = JSON.parse(catalog.getElementById("products").textContent);
+    selectedId = products[0].id;
+    document.getElementById("reset").disabled = false;
+  } catch {
+    showError("상품 데이터를 불러올 수 없습니다. 같은 사이트에서 운영자 페이지를 열어주세요.");
+    return;
+  }
+  try {
+    records = readRecords();
+    render();
+  } catch {
+    showError("브라우저 저장소를 읽을 수 없습니다.");
+  }
+}
+initialize();
+</script>
+</body>
+</html>
